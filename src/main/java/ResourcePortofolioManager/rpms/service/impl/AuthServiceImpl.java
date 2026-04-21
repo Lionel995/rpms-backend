@@ -102,24 +102,38 @@ public MessageResponse changePassword(ChangePasswordRequest request) {
 
     // helper: generate and send OTP
     private void sendOtp(String email) {
-        String otp = String.valueOf(new Random().nextInt(900000) + 100000); // 6-digit OTP
 
-        OtpToken otpToken = OtpToken.builder()
-                .email(email)
-                .otp(otp)
-                .expiresAt(LocalDateTime.now().plusMinutes(10)) // OTP valid for 10 minutes
-                .used(false)
-                .build();
+    // 🔥 Check last OTP
+    otpTokenRepository.findTopByEmailOrderByExpiresAtDesc(email)
+            .ifPresent(existingOtp -> {
+                // if last OTP was created recently (e.g. within 60 seconds)
+                if (!existingOtp.isUsed() &&
+                        existingOtp.getExpiresAt().minusMinutes(9).isAfter(LocalDateTime.now())) {
+                    throw new RuntimeException("Please wait before requesting another OTP.");
+                }
+            });
 
-        otpTokenRepository.save(otpToken);
+    // generate new OTP
+    String otp = String.valueOf(new Random().nextInt(900000) + 100000);
 
-        // send email
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setTo(email);
-        message.setSubject("RSB IRPMS - Your OTP Code");
-        message.setText("Your OTP code is: " + otp + "\n\nThis code expires in 10 minutes.\n\nRSB IRPMS System");
-        mailSender.send(message);
-    }
+    OtpToken otpToken = OtpToken.builder()
+            .email(email)
+            .otp(otp)
+            .expiresAt(LocalDateTime.now().plusMinutes(10))
+            .used(false)
+            .build();
+
+    otpTokenRepository.save(otpToken);
+
+    // send email
+    SimpleMailMessage message = new SimpleMailMessage();
+    message.setTo(email);
+    message.setSubject("RSB IRPMS - Your OTP Code");
+    message.setText("Your OTP code is: " + otp +
+            "\n\nThis code expires in 10 minutes.\n\nRSB IRPMS System");
+
+    mailSender.send(message);
+}
 
     @Override
     public MessageResponse forgotPassword(ForgotPasswordRequest request) {
