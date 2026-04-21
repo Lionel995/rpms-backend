@@ -106,24 +106,37 @@ public class AdminService {
     }
 
     public UserResponse updateUser(UUID id, UpdateUserRequest request) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+    User user = userRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("User not found"));
 
-        if (request.getEmail() != null) {
-            user.setEmail(request.getEmail());
-        }
-        if (request.getRole() != null) {
-            user.setRole(request.getRole());
-        }
-        if (request.getDivisionId() != null) {
-            Division division = divisionRepository.findById(UUID.fromString(request.getDivisionId()))
-                    .orElseThrow(() -> new RuntimeException("Division not found"));
-            user.setDivision(division);
-        }
+    // basic info
+    if (request.getFirstName() != null) user.setFirstName(request.getFirstName());
+    if (request.getLastName() != null) user.setLastName(request.getLastName());
+    if (request.getTelephone() != null) user.setTelephone(request.getTelephone());
+    if (request.getAddress() != null) user.setAddress(request.getAddress());
+    if (request.getPreferredName() != null) user.setPreferredName(request.getPreferredName());
 
-        userRepository.save(user);
-        return mapToUserResponse(user);
+    // confidential — admin only
+    if (request.getEmail() != null) {
+        // check email not taken by another user
+        userRepository.findByEmail(request.getEmail()).ifPresent(existing -> {
+            if (!existing.getId().equals(id)) {
+                throw new RuntimeException("Email already in use by another user");
+            }
+        });
+        user.setEmail(request.getEmail());
     }
+    if (request.getRole() != null) user.setRole(request.getRole());
+    if (request.getDivisionId() != null) {
+        Division division = divisionRepository
+                .findById(UUID.fromString(request.getDivisionId()))
+                .orElseThrow(() -> new RuntimeException("Division not found"));
+        user.setDivision(division);
+    }
+
+    userRepository.save(user);
+    return mapToUserResponse(user);
+}
 
     // ─── HELPERS ─────────────────────────────────────────────
 
