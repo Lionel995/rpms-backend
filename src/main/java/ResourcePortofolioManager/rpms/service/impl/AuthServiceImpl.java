@@ -79,20 +79,26 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public MessageResponse changePassword(ChangePasswordRequest request) {
-        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
-            throw new RuntimeException("Passwords do not match");
-        }
-
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-        user.setFirstLogin(false);
-        userRepository.save(user);
-
-        return new MessageResponse("Password changed successfully. You can now login.");
+public MessageResponse changePassword(ChangePasswordRequest request) {
+    if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+        throw new RuntimeException("Passwords do not match");
     }
+
+    User user = userRepository.findByEmail(request.getEmail())
+            .orElseThrow(() -> new RuntimeException("User not found"));
+
+    user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+    user.setFirstLogin(false);
+    userRepository.save(user);
+
+    // 🔥 Generate token immediately after password change
+    String token = jwtUtil.generateToken(user.getEmail(), user.getRole().name());
+
+    return new MessageResponse(
+            "Password changed successfully.",
+            token // 👈 return token so user stays authenticated
+    );
+}
 
     // helper: generate and send OTP
     private void sendOtp(String email) {
